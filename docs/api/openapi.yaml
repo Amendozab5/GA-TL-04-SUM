@@ -1,0 +1,1180 @@
+﻿openapi: 3.0.3
+
+info:
+  title: API del Servicio de Incidencias — SGIRI Distribuido
+  version: 1.0.0
+  description: |
+    Contrato del **Servicio de Incidencias (`SVC-INC`)**, microservicio que atiende el
+    proceso central del PFC *SGIRI Distribuido — Sistema de Gestión de Incidencias*:
+    registrar el ticket, consultarlo, actualizar su estado y asignarlo a un técnico.
+
+    El contrato corresponde al contenedor `SVC-INC` del diagrama C4 de nivel 2 y a los
+    requisitos funcionales RF-01, RF-03, RF-04, RF-05, RF-07, RF-09 y RF-11. Los
+    servicios de técnicos (`SVC-TEC`), notificaciones (`SVC-NOT`) y el almacenamiento de
+    adjuntos (`ALM-ADJ`) tienen su propio contrato; aquí solo se consume la
+    disponibilidad de un técnico al asignar.
+
+    Reglas de diseño aplicadas:
+
+    - **Recursos** con sustantivos en plural y verbos HTTP según la operación.
+    - **Versionado** en la ruta, bajo `/api/v1`.
+    - **Paginación** en los listados mediante `pagina` y `tamano`.
+    - **Errores** con un único esquema `Error` en todos los endpoints.
+    - **Autenticación** Bearer JWT validada en el `API Gateway` (`GW-01`).
+    - **Transiciones de estado** controladas: una transición no permitida responde `409`.
+  contact:
+    name: Grupo SGIRI — Aplicaciones Distribuidas (ISR-701)
+    email: amendozab5@uteq.edu.ec
+    url: https://github.com/Amendozab5/GA-TL-04-SUM
+  license:
+    name: Uso académico — GA-TL-04, Grupo SGIRI
+    url: https://github.com/Amendozab5/GA-TL-04-SUM
+
+servers:
+  - url: https://api.sgiri.ec
+    description: Entorno de producción (referencial para el contrato)
+  - url: https://sandbox.sgiri.ec
+    description: Entorno de integración y pruebas
+
+tags:
+  - name: Incidencias
+    description: Alta, consulta, seguimiento y cambio de estado de las incidencias.
+  - name: Asignaciones
+    description: Asignación y reasignación de una incidencia a un técnico de campo.
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/incidencias:
+    get:
+      tags:
+        - Incidencias
+      summary: Listar incidencias
+      description: |
+        Devuelve una página de incidencias. El agente de mesa de ayuda ve todas las de
+        su nodo; el técnico, solo las que tiene asignadas. Con `orden=SLA_ASC` y
+        `tecnicoId` se obtiene la cola de trabajo ordenada por vencimiento del SLA
+        (RF-04); con `numeroTicket` se resuelve la consulta pública del cliente (RF-07).
+      operationId: listarIncidencias
+      parameters:
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+        - name: estado
+          in: query
+          required: false
+          description: Filtra por el estado actual del ticket.
+          schema:
+            $ref: '#/components/schemas/EstadoIncidencia'
+        - name: prioridad
+          in: query
+          required: false
+          description: Filtra por la prioridad con la que se clasificó la incidencia.
+          schema:
+            $ref: '#/components/schemas/Prioridad'
+        - name: tecnicoId
+          in: query
+          required: false
+          description: Filtra las incidencias asignadas a un técnico (cola de trabajo).
+          schema:
+            type: string
+            format: uuid
+            example: 3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d
+        - name: numeroTicket
+          in: query
+          required: false
+          description: Busca una incidencia por su número de ticket (consulta pública).
+          schema:
+            type: string
+            pattern: '^INC-[0-9]{4}-[0-9]{6}$'
+            example: INC-2026-000451
+        - name: desde
+          in: query
+          required: false
+          description: Fecha y hora mínima de registro, en ISO 8601 con zona horaria.
+          schema:
+            type: string
+            format: date-time
+            example: '2026-12-01T00:00:00-05:00'
+        - name: hasta
+          in: query
+          required: false
+          description: Fecha y hora máxima de registro, en ISO 8601 con zona horaria.
+          schema:
+            type: string
+            format: date-time
+            example: '2026-12-04T23:59:59-05:00'
+        - name: orden
+          in: query
+          required: false
+          description: |
+            Orden del resultado. `SLA_ASC` ordena por vencimiento del SLA (cola de
+            trabajo, RF-04); `FECHA_DESC` ordena por registro más reciente.
+          schema:
+            type: string
+            enum:
+              - SLA_ASC
+              - FECHA_DESC
+            default: FECHA_DESC
+            example: SLA_ASC
+      responses:
+        '200':
+          description: Página de incidencias que cumplen los filtros.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaIncidencias'
+              examples:
+                colaPorSla:
+                  summary: Cola ordenada por vencimiento del SLA
+                  value:
+                    datos:
+                      - id: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+                        numeroTicket: INC-2026-000451
+                        estado: ASIGNADA
+                        prioridad: ALTA
+                        categoria: FIBRA
+                        descripcion: Sin servicio de internet desde las 08:15; el router no sincroniza.
+                        canal: WHATSAPP
+                        sector: Quevedo centro
+                        cliente:
+                          cedula: '1312456789'
+                          nombre: María Fernanda Loor Cedeño
+                          email: maria.loor@correo.ec
+                          telefono: '0991234567'
+                        tecnicoAsignado:
+                          id: 3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d
+                          nombre: Luis Vera
+                          zona: Quevedo centro
+                          especialidad: FIBRA
+                        sla:
+                          horas: 4
+                          fechaLimite: '2026-12-04T19:15:42-05:00'
+                          estado: EN_PLAZO
+                        fechaCreacion: '2026-12-04T15:15:42-05:00'
+                        fechaActualizacion: '2026-12-04T15:22:10-05:00'
+                      - id: 8b2c3d4e-5f60-4a71-9b2c-3d4e5f6a7b8c
+                        numeroTicket: INC-2026-000452
+                        estado: EN_PROCESO
+                        prioridad: MEDIA
+                        categoria: INTERNET
+                        descripcion: Corte intermitente en el nodo 3; afecta a tres clientes del sector.
+                        canal: TELEFONO
+                        sector: Buena Fe
+                        cliente:
+                          cedula: '1712345678'
+                          nombre: Carlos Andrés Mendoza Vera
+                          email: carlos.mendoza@correo.ec
+                          telefono: '0987654321'
+                        tecnicoAsignado:
+                          id: 5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f
+                          nombre: Marta Solis
+                          zona: Buena Fe
+                          especialidad: REDES
+                        sla:
+                          horas: 8
+                          fechaLimite: '2026-12-04T20:40:00-05:00'
+                          estado: EN_PLAZO
+                        fechaCreacion: '2026-12-04T12:40:00-05:00'
+                        fechaActualizacion: '2026-12-04T13:05:18-05:00'
+                    paginacion:
+                      pagina: 1
+                      tamano: 20
+                      total: 37
+                      totalPaginas: 2
+        '400':
+          description: Parámetros de paginación o filtros con formato inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                paginaInvalida:
+                  summary: Página fuera de rango
+                  value:
+                    codigo: SOLICITUD_INVALIDA
+                    mensaje: Los parámetros de paginación no son válidos.
+                    detalles:
+                      - campo: pagina
+                        mensaje: Debe ser un entero mayor o igual a 1.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:20:04-05:00'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          description: El técnico indicado en el filtro no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                tecnicoInexistente:
+                  summary: Filtro por un técnico inexistente
+                  value:
+                    codigo: NO_ENCONTRADO
+                    mensaje: El técnico indicado en el filtro no existe.
+                    detalles:
+                      - campo: tecnicoId
+                        mensaje: No se encontró el técnico 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:20:19-05:00'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+
+    post:
+      tags:
+        - Incidencias
+      summary: Registrar una incidencia
+      description: |
+        Registra el ticket con los datos mínimos del cliente y devuelve el número de
+        ticket generado. La prioridad define el SLA: `CRITICA` 2 h, `ALTA` 4 h,
+        `MEDIA` 8 h y `BAJA` 24 h. La incidencia nace en estado `ABIERTA` y sin técnico.
+      operationId: registrarIncidencia
+      requestBody:
+        required: true
+        description: Datos mínimos del cliente y clasificación de la falla.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidenciaCreate'
+            examples:
+              fallaDeFibra:
+                summary: Falla de fibra reportada por WhatsApp
+                value:
+                  cliente:
+                    cedula: '1312456789'
+                    nombre: María Fernanda Loor Cedeño
+                    email: maria.loor@correo.ec
+                    telefono: '0991234567'
+                  categoria: FIBRA
+                  prioridad: ALTA
+                  descripcion: Sin servicio de internet desde las 08:15; el router no sincroniza.
+                  canal: WHATSAPP
+                  sector: Quevedo centro
+      responses:
+        '201':
+          description: Incidencia registrada; el número de ticket se genera en el servidor.
+          headers:
+            Location:
+              description: Ruta del recurso creado.
+              schema:
+                type: string
+                example: /api/v1/incidencias/6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+              examples:
+                incidenciaCreada:
+                  summary: Ticket recién registrado en estado ABIERTA
+                  value:
+                    id: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+                    numeroTicket: INC-2026-000451
+                    estado: ABIERTA
+                    prioridad: ALTA
+                    categoria: FIBRA
+                    descripcion: Sin servicio de internet desde las 08:15; el router no sincroniza.
+                    canal: WHATSAPP
+                    sector: Quevedo centro
+                    cliente:
+                      cedula: '1312456789'
+                      nombre: María Fernanda Loor Cedeño
+                      email: maria.loor@correo.ec
+                      telefono: '0991234567'
+                    sla:
+                      horas: 4
+                      fechaLimite: '2026-12-04T19:15:42-05:00'
+                      estado: EN_PLAZO
+                    fechaCreacion: '2026-12-04T15:15:42-05:00'
+        '400':
+          description: El cuerpo no cumple el esquema o falta un campo obligatorio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                descripcionCorta:
+                  summary: Descripción insuficiente
+                  value:
+                    codigo: SOLICITUD_INVALIDA
+                    mensaje: La descripción de la incidencia no es válida.
+                    detalles:
+                      - campo: descripcion
+                        mensaje: Debe tener entre 10 y 500 caracteres.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:21:07-05:00'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          description: La cédula del cliente no está registrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                clienteNoRegistrado:
+                  summary: Cliente inexistente
+                  value:
+                    codigo: NO_ENCONTRADO
+                    mensaje: El cliente no está registrado en el sistema.
+                    detalles:
+                      - campo: cliente.cedula
+                        mensaje: No existe un cliente con la cédula 0912345678.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:21:22-05:00'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+
+  /api/v1/incidencias/{incidenciaId}:
+    get:
+      tags:
+        - Incidencias
+      summary: Consultar una incidencia
+      description: |
+        Devuelve el estado actual del ticket, el SLA y el técnico asignado. Es la
+        consulta que usa el cliente con el identificador de la incidencia y la que usa
+        el técnico para ver su caso antes de salir a campo.
+      operationId: consultarIncidencia
+      parameters:
+        - $ref: '#/components/parameters/IncidenciaId'
+      responses:
+        '200':
+          description: Incidencia encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+              examples:
+                incidenciaAsignada:
+                  summary: Ticket asignado con SLA en plazo
+                  value:
+                    id: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+                    numeroTicket: INC-2026-000451
+                    estado: ASIGNADA
+                    prioridad: ALTA
+                    categoria: FIBRA
+                    descripcion: Sin servicio de internet desde las 08:15; el router no sincroniza.
+                    canal: WHATSAPP
+                    sector: Quevedo centro
+                    cliente:
+                      cedula: '1312456789'
+                      nombre: María Fernanda Loor Cedeño
+                      email: maria.loor@correo.ec
+                      telefono: '0991234567'
+                    tecnicoAsignado:
+                      id: 3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d
+                      nombre: Luis Vera
+                      zona: Quevedo centro
+                      especialidad: FIBRA
+                    sla:
+                      horas: 4
+                      fechaLimite: '2026-12-04T19:15:42-05:00'
+                      estado: EN_PLAZO
+                    fechaCreacion: '2026-12-04T15:15:42-05:00'
+                    fechaActualizacion: '2026-12-04T15:22:10-05:00'
+        '400':
+          description: El identificador no tiene formato UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                identificadorInvalido:
+                  summary: Identificador con formato incorrecto
+                  value:
+                    codigo: SOLICITUD_INVALIDA
+                    mensaje: El identificador de la incidencia no es válido.
+                    detalles:
+                      - campo: incidenciaId
+                        mensaje: Debe ser un UUID, por ejemplo 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:22:40-05:00'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          description: No existe una incidencia con ese identificador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                incidenciaInexistente:
+                  summary: Incidencia no encontrada
+                  value:
+                    codigo: NO_ENCONTRADO
+                    mensaje: No existe la incidencia solicitada.
+                    detalles:
+                      - campo: incidenciaId
+                        mensaje: No se encontró la incidencia 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:22:55-05:00'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+
+    patch:
+      tags:
+        - Incidencias
+      summary: Actualizar el estado de una incidencia
+      description: |
+        Cambia el estado del ticket respetando la máquina de estados:
+        `ABIERTA` → `ASIGNADA` → `EN_PROCESO` → `RESUELTA` → `CERRADA`. Una transición
+        no permitida responde `409` y no modifica el estado (RF-11). Al pasar a
+        `RESUELTA` se detiene el conteo del SLA (RF-05).
+      operationId: actualizarIncidencia
+      parameters:
+        - $ref: '#/components/parameters/IncidenciaId'
+      requestBody:
+        required: true
+        description: Nuevo estado y nota de avance o de cierre.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidenciaActualizacion'
+            examples:
+              enProceso:
+                summary: El técnico inicia el trabajo en sitio
+                value:
+                  estado: EN_PROCESO
+                  nota: Técnico en sitio; se revisa el splitter del nodo 3.
+      responses:
+        '200':
+          description: Estado actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+              examples:
+                incidenciaEnProceso:
+                  summary: Ticket en proceso con la fecha del cambio
+                  value:
+                    id: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+                    numeroTicket: INC-2026-000451
+                    estado: EN_PROCESO
+                    prioridad: ALTA
+                    categoria: FIBRA
+                    descripcion: Sin servicio de internet desde las 08:15; el router no sincroniza.
+                    canal: WHATSAPP
+                    sector: Quevedo centro
+                    cliente:
+                      cedula: '1312456789'
+                      nombre: María Fernanda Loor Cedeño
+                      email: maria.loor@correo.ec
+                      telefono: '0991234567'
+                    tecnicoAsignado:
+                      id: 3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d
+                      nombre: Luis Vera
+                      zona: Quevedo centro
+                      especialidad: FIBRA
+                    sla:
+                      horas: 4
+                      fechaLimite: '2026-12-04T19:15:42-05:00'
+                      estado: EN_PLAZO
+                    fechaCreacion: '2026-12-04T15:15:42-05:00'
+                    fechaActualizacion: '2026-12-04T16:05:33-05:00'
+        '400':
+          description: El cuerpo no cumple el esquema de actualización.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notaCorta:
+                  summary: Nota de avance demasiado corta
+                  value:
+                    codigo: SOLICITUD_INVALIDA
+                    mensaje: La nota de avance no es válida.
+                    detalles:
+                      - campo: nota
+                        mensaje: Debe tener entre 5 y 500 caracteres.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:23:12-05:00'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          description: No existe una incidencia con ese identificador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                incidenciaInexistente:
+                  summary: Incidencia no encontrada
+                  value:
+                    codigo: NO_ENCONTRADO
+                    mensaje: No existe la incidencia que se desea actualizar.
+                    detalles:
+                      - campo: incidenciaId
+                        mensaje: No se encontró la incidencia 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:23:27-05:00'
+        '409':
+          description: La transición de estado solicitada no está permitida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                transicionInvalida:
+                  summary: Salto de ABIERTA a CERRADA
+                  value:
+                    codigo: CONFLICTO_ESTADO
+                    mensaje: La transición de estado no está permitida.
+                    detalles:
+                      - campo: estado
+                        mensaje: Una incidencia ABIERTA no puede pasar a CERRADA; debe pasar por ASIGNADA y RESUELTA.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:23:44-05:00'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+
+  /api/v1/incidencias/{incidenciaId}/asignaciones:
+    post:
+      tags:
+        - Asignaciones
+      summary: Asignar una incidencia a un técnico
+      description: |
+        Asigna el ticket a un técnico disponible y lo deja en estado `ASIGNADA`.
+        Consulta la disponibilidad en `SVC-TEC`; si ese servicio no responde, la
+        asignación no se completa y se devuelve `503` con un mensaje de dominio, nunca
+        un `500` con la traza. Una incidencia `CERRADA` no admite asignación ni
+        reasignación (RF-09).
+      operationId: asignarIncidencia
+      parameters:
+        - $ref: '#/components/parameters/IncidenciaId'
+      requestBody:
+        required: true
+        description: Técnico elegido y motivo de la asignación.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AsignacionCreate'
+            examples:
+              asignacionEstandar:
+                summary: Asignación al técnico de la zona
+                value:
+                  tecnicoId: 5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f
+                  motivo: Cliente en la zona de Buena Fe; técnico con menor carga.
+      responses:
+        '201':
+          description: Asignación registrada y ticket en estado ASIGNADA.
+          headers:
+            Location:
+              description: Ruta del recurso de asignación creado.
+              schema:
+                type: string
+                example: /api/v1/incidencias/2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f/asignaciones/9c8b7a6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asignacion'
+              examples:
+                asignacionCreada:
+                  summary: Asignación con el técnico y la zona
+                  value:
+                    id: 9c8b7a6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d
+                    incidenciaId: 2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+                    tecnico:
+                      id: 5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f
+                      nombre: Marta Solis
+                      zona: Buena Fe
+                      especialidad: REDES
+                    fechaAsignacion: '2026-12-04T16:18:20-05:00'
+                    asignadoPor: 'Agente de mesa de ayuda: Andrea Salazar'
+                    motivo: Cliente en la zona de Buena Fe; técnico con menor carga.
+                    estadoIncidencia: ASIGNADA
+        '400':
+          description: El cuerpo no cumple el esquema de asignación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                motivoCorto:
+                  summary: Motivo demasiado corto
+                  value:
+                    codigo: SOLICITUD_INVALIDA
+                    mensaje: El motivo de la asignación no es válido.
+                    detalles:
+                      - campo: motivo
+                        mensaje: Debe tener entre 5 y 200 caracteres.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:24:01-05:00'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          description: No existe la incidencia o el técnico indicado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                tecnicoInexistente:
+                  summary: Técnico no encontrado
+                  value:
+                    codigo: NO_ENCONTRADO
+                    mensaje: El técnico indicado no existe.
+                    detalles:
+                      - campo: tecnicoId
+                        mensaje: No se encontró el técnico 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:24:16-05:00'
+        '409':
+          description: La incidencia no admite la asignación en su estado actual o el técnico no está disponible.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                incidenciaCerrada:
+                  summary: Ticket cerrado
+                  value:
+                    codigo: CONFLICTO_ESTADO
+                    mensaje: La incidencia está CERRADA y no puede asignarse.
+                    detalles:
+                      - campo: estado
+                        mensaje: Solo se asignan incidencias ABIERTA o reasignan ASIGNADA, EN_PROCESO y RESUELTA.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:24:31-05:00'
+                tecnicoNoDisponible:
+                  summary: Técnico inactivo
+                  value:
+                    codigo: TECNICO_NO_DISPONIBLE
+                    mensaje: El técnico seleccionado no está disponible.
+                    detalles:
+                      - campo: tecnicoId
+                        mensaje: El técnico tiene 4 casos abiertos y está marcado como no disponible.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:24:47-05:00'
+        '503':
+          description: El servicio de técnicos no responde; la asignación no se completó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                dependenciaCaida:
+                  summary: SVC-TEC no disponible
+                  value:
+                    codigo: DEPENDENCIA_NO_DISPONIBLE
+                    mensaje: El servicio de técnicos no está disponible; la asignación no se completó.
+                    detalles:
+                      - campo: tecnicoId
+                        mensaje: Reintente en unos segundos; la incidencia conserva su estado anterior.
+                    trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                    timestamp: '2026-12-04T16:25:02-05:00'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Token JWT emitido por el servicio de identidad y validado en el `API Gateway`
+        (`GW-01`). Debe enviarse en el encabezado `Authorization: Bearer <token>`. Los
+        roles definidos son `AGENTE`, `TECNICO` y `ADMINISTRADOR`.
+
+  parameters:
+    Pagina:
+      name: pagina
+      in: query
+      required: false
+      description: Número de página, empezando en 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+    Tamano:
+      name: tamano
+      in: query
+      required: false
+      description: Cantidad de incidencias por página.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+        example: 20
+    IncidenciaId:
+      name: incidenciaId
+      in: path
+      required: true
+      description: Identificador único (UUID) de la incidencia.
+      schema:
+        type: string
+        format: uuid
+        example: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+
+  responses:
+    NoAutenticado:
+      description: Token JWT ausente, vencido o inválido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            tokenInvalido:
+              summary: Token ausente o vencido
+              value:
+                codigo: NO_AUTENTICADO
+                mensaje: El token JWT no fue enviado o no es válido.
+                detalles:
+                  - campo: Authorization
+                    mensaje: Envíe un token Bearer vigente en el encabezado Authorization.
+                trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                timestamp: '2026-12-04T16:25:40-05:00'
+    ErrorInterno:
+      description: Fallo interno del servicio; la operación no se completó.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            falloInterno:
+              summary: Error no controlado
+              value:
+                codigo: ERROR_INTERNO
+                mensaje: No fue posible completar la operación. Intente nuevamente más tarde.
+                trazaId: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+                timestamp: '2026-12-04T16:25:55-05:00'
+
+  schemas:
+    EstadoIncidencia:
+      type: string
+      description: |
+        Estado del ticket en la máquina de estados:
+        `ABIERTA` (registrada, sin técnico), `ASIGNADA` (con técnico asignado),
+        `EN_PROCESO` (el técnico inició el trabajo), `RESUELTA` (trabajo terminado y
+        SLA detenido) y `CERRADA` (caso archivado, sin más cambios).
+      enum:
+        - ABIERTA
+        - ASIGNADA
+        - EN_PROCESO
+        - RESUELTA
+        - CERRADA
+      example: ASIGNADA
+
+    Prioridad:
+      type: string
+      description: |
+        Prioridad de la incidencia; define el SLA objetivo: `CRITICA` 2 h, `ALTA` 4 h,
+        `MEDIA` 8 h y `BAJA` 24 h.
+      enum:
+        - BAJA
+        - MEDIA
+        - ALTA
+        - CRITICA
+      example: ALTA
+
+    Categoria:
+      type: string
+      description: Tipo de falla reportada por el cliente.
+      enum:
+        - INTERNET
+        - FIBRA
+        - TELEFONIA
+        - TELEVISION
+        - EQUIPOS
+      example: FIBRA
+
+    Canal:
+      type: string
+      description: Canal por el que el cliente reportó la incidencia.
+      enum:
+        - TELEFONO
+        - WHATSAPP
+        - WEB
+        - APP
+        - PRESENCIAL
+      example: WHATSAPP
+
+    Especialidad:
+      type: string
+      description: Especialidad del técnico; se usa para filtrar la asignación (RF-02).
+      enum:
+        - FIBRA
+        - REDES
+        - TELEFONIA
+        - EQUIPOS
+      example: FIBRA
+
+    EstadoSla:
+      type: string
+      description: |
+        Situación del SLA: `EN_PLAZO` (falta más del 20 % del tiempo), `POR_VENCER`
+        (falta 20 % o menos), `VENCIDO` (pasó la fecha límite) y `CUMPLIDO` (se resolvió
+        antes del límite).
+      enum:
+        - EN_PLAZO
+        - POR_VENCER
+        - VENCIDO
+        - CUMPLIDO
+      example: EN_PLAZO
+
+    Cliente:
+      type: object
+      description: Datos mínimos del cliente que reporta la falla.
+      required:
+        - cedula
+        - nombre
+        - email
+        - telefono
+      properties:
+        cedula:
+          type: string
+          pattern: '^[0-9]{10}$'
+          description: Cédula de identidad del cliente (10 dígitos).
+          example: '1312456789'
+        nombre:
+          type: string
+          minLength: 3
+          maxLength: 120
+          description: Nombre completo del cliente.
+          example: María Fernanda Loor Cedeño
+        email:
+          type: string
+          format: email
+          description: Correo para avisos del ticket.
+          example: maria.loor@correo.ec
+        telefono:
+          type: string
+          pattern: '^0[0-9]{9}$'
+          description: Teléfono celular de contacto (10 dígitos, empieza por 0).
+          example: '0991234567'
+
+    Tecnico:
+      type: object
+      description: Técnico de campo asignado al ticket (datos que expone `SVC-TEC`).
+      required:
+        - id
+        - nombre
+        - zona
+        - especialidad
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador del técnico en el servicio de técnicos.
+          example: 3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d
+        nombre:
+          type: string
+          description: Nombre del técnico.
+          example: Luis Vera
+        zona:
+          type: string
+          description: Zona de cobertura del técnico.
+          example: Quevedo centro
+        especialidad:
+          $ref: '#/components/schemas/Especialidad'
+
+    Sla:
+      type: object
+      description: Plazo de atención calculado a partir de la prioridad.
+      required:
+        - horas
+        - fechaLimite
+        - estado
+      properties:
+        horas:
+          type: integer
+          minimum: 1
+          description: Horas objetivo de atención según la prioridad (2, 4, 8 o 24).
+          example: 4
+        fechaLimite:
+          type: string
+          format: date-time
+          description: Fecha y hora límite para resolver la incidencia.
+          example: '2026-12-04T19:15:42-05:00'
+        estado:
+          $ref: '#/components/schemas/EstadoSla'
+
+    IncidenciaCreate:
+      type: object
+      description: Datos necesarios para registrar una incidencia.
+      required:
+        - cliente
+        - categoria
+        - prioridad
+        - descripcion
+        - canal
+        - sector
+      additionalProperties: false
+      properties:
+        cliente:
+          $ref: '#/components/schemas/Cliente'
+        categoria:
+          $ref: '#/components/schemas/Categoria'
+        prioridad:
+          $ref: '#/components/schemas/Prioridad'
+        descripcion:
+          type: string
+          minLength: 10
+          maxLength: 500
+          description: Relato de la falla con el detalle suficiente para el técnico.
+          example: Sin servicio de internet desde las 08:15; el router no sincroniza.
+        canal:
+          $ref: '#/components/schemas/Canal'
+        sector:
+          type: string
+          minLength: 3
+          maxLength: 80
+          description: Sector o dirección donde se atiende la falla.
+          example: Quevedo centro
+
+    IncidenciaActualizacion:
+      type: object
+      description: Cambio de estado permitido sobre una incidencia existente.
+      required:
+        - estado
+      additionalProperties: false
+      properties:
+        estado:
+          type: string
+          description: Nuevo estado; la transición se valida contra la máquina de estados.
+          enum:
+            - EN_PROCESO
+            - RESUELTA
+            - CERRADA
+          example: EN_PROCESO
+        nota:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Nota de avance o de cierre; queda en el historial del ticket.
+          example: Técnico en sitio; se revisa el splitter del nodo 3.
+
+    Incidencia:
+      type: object
+      description: Incidencia registrada en el servicio.
+      required:
+        - id
+        - numeroTicket
+        - estado
+        - prioridad
+        - categoria
+        - descripcion
+        - canal
+        - sector
+        - cliente
+        - sla
+        - fechaCreacion
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único de la incidencia.
+          example: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+        numeroTicket:
+          type: string
+          pattern: '^INC-[0-9]{4}-[0-9]{6}$'
+          description: Número de ticket que se muestra al cliente (RF-07).
+          example: INC-2026-000451
+        estado:
+          $ref: '#/components/schemas/EstadoIncidencia'
+        prioridad:
+          $ref: '#/components/schemas/Prioridad'
+        categoria:
+          $ref: '#/components/schemas/Categoria'
+        descripcion:
+          type: string
+          minLength: 10
+          maxLength: 500
+          description: Relato de la falla reportada.
+          example: Sin servicio de internet desde las 08:15; el router no sincroniza.
+        canal:
+          $ref: '#/components/schemas/Canal'
+        sector:
+          type: string
+          minLength: 3
+          maxLength: 80
+          description: Sector o dirección donde se atiende la falla.
+          example: Quevedo centro
+        cliente:
+          $ref: '#/components/schemas/Cliente'
+        tecnicoAsignado:
+          $ref: '#/components/schemas/Tecnico'
+        sla:
+          $ref: '#/components/schemas/Sla'
+        fechaCreacion:
+          type: string
+          format: date-time
+          description: Fecha y hora de registro, en ISO 8601 con zona horaria.
+          example: '2026-12-04T15:15:42-05:00'
+        fechaActualizacion:
+          type: string
+          format: date-time
+          description: Fecha y hora del último cambio de estado.
+          example: '2026-12-04T16:05:33-05:00'
+        notaCierre:
+          type: string
+          maxLength: 500
+          description: Nota con la que se resolvió o cerró la incidencia.
+          example: Se reemplazó el splitter del nodo 3 y se verificó la señal.
+
+    AsignacionCreate:
+      type: object
+      description: Datos necesarios para asignar o reasignar una incidencia.
+      required:
+        - tecnicoId
+      additionalProperties: false
+      properties:
+        tecnicoId:
+          type: string
+          format: uuid
+          description: Identificador del técnico elegido en el servicio de técnicos.
+          example: 5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f
+        motivo:
+          type: string
+          minLength: 5
+          maxLength: 200
+          description: Motivo de la asignación o reasignación; queda en el historial.
+          example: Cliente en la zona de Buena Fe; técnico con menor carga.
+
+    Asignacion:
+      type: object
+      description: Asignación de una incidencia a un técnico.
+      required:
+        - id
+        - incidenciaId
+        - tecnico
+        - fechaAsignacion
+        - asignadoPor
+        - estadoIncidencia
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único de la asignación.
+          example: 9c8b7a6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d
+        incidenciaId:
+          type: string
+          format: uuid
+          description: Incidencia asignada.
+          example: 2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+        tecnico:
+          $ref: '#/components/schemas/Tecnico'
+        fechaAsignacion:
+          type: string
+          format: date-time
+          description: Fecha y hora de la asignación.
+          example: '2026-12-04T16:18:20-05:00'
+        asignadoPor:
+          type: string
+          description: Agente de mesa de ayuda que realizó la asignación.
+          example: 'Agente de mesa de ayuda: Andrea Salazar'
+        motivo:
+          type: string
+          maxLength: 200
+          description: Motivo registrado para la asignación.
+          example: Cliente en la zona de Buena Fe; técnico con menor carga.
+        estadoIncidencia:
+          $ref: '#/components/schemas/EstadoIncidencia'
+
+    Paginacion:
+      type: object
+      description: Metadatos de navegación de una página de resultados.
+      required:
+        - pagina
+        - tamano
+        - total
+        - totalPaginas
+      properties:
+        pagina:
+          type: integer
+          minimum: 1
+          description: Página devuelta.
+          example: 1
+        tamano:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Elementos solicitados por página.
+          example: 20
+        total:
+          type: integer
+          minimum: 0
+          description: Total de elementos que cumplen los filtros.
+          example: 37
+        totalPaginas:
+          type: integer
+          minimum: 0
+          description: Total de páginas disponibles.
+          example: 2
+
+    PaginaIncidencias:
+      type: object
+      description: Página de incidencias con sus metadatos de paginación.
+      required:
+        - datos
+        - paginacion
+      properties:
+        datos:
+          type: array
+          description: Incidencias de la página actual.
+          items:
+            $ref: '#/components/schemas/Incidencia'
+        paginacion:
+          $ref: '#/components/schemas/Paginacion'
+
+    DetalleError:
+      type: object
+      description: Detalle de un campo o regla que produjo el error.
+      required:
+        - campo
+        - mensaje
+      properties:
+        campo:
+          type: string
+          description: Nombre del campo o de la regla afectada.
+          example: descripcion
+        mensaje:
+          type: string
+          description: Explicación del problema en lenguaje claro para el cliente.
+          example: Debe tener entre 10 y 500 caracteres.
+
+    Error:
+      type: object
+      description: |
+        Formato único de error de la API. Todas las respuestas de error —400, 401, 404,
+        409, 503 y 500— usan este esquema, de modo que el cliente puede tratarlas con un
+        único manejador.
+      required:
+        - codigo
+        - mensaje
+        - trazaId
+        - timestamp
+      properties:
+        codigo:
+          type: string
+          description: Código legible por máquina que identifica la clase de error.
+          enum:
+            - SOLICITUD_INVALIDA
+            - NO_AUTENTICADO
+            - NO_ENCONTRADO
+            - CONFLICTO_ESTADO
+            - TECNICO_NO_DISPONIBLE
+            - DEPENDENCIA_NO_DISPONIBLE
+            - ERROR_INTERNO
+          example: SOLICITUD_INVALIDA
+        mensaje:
+          type: string
+          description: Mensaje breve y comprensible para el usuario.
+          example: La solicitud contiene datos inválidos.
+        detalles:
+          type: array
+          description: Detalles opcionales por campo o por regla de negocio.
+          items:
+            $ref: '#/components/schemas/DetalleError'
+        trazaId:
+          type: string
+          format: uuid
+          description: Identificador de la traza para correlacionar con los registros del servicio.
+          example: 4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c
+        timestamp:
+          type: string
+          format: date-time
+          description: Fecha y hora del error, en ISO 8601 con zona horaria.
+          example: '2026-12-04T16:20:04-05:00'
