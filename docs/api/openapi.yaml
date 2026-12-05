@@ -1,4 +1,4 @@
-﻿openapi: 3.0.3
+openapi: 3.0.3
 
 info:
   title: API del Servicio de Incidencias — SGIRI Distribuido
@@ -22,6 +22,8 @@ info:
     - **Errores** con un único esquema `Error` en todos los endpoints.
     - **Autenticación** Bearer JWT validada en el `API Gateway` (`GW-01`).
     - **Transiciones de estado** controladas: una transición no permitida responde `409`.
+    - **Idempotencia** en las creaciones: el encabezado `Idempotency-Key` evita
+      duplicar el ticket o la asignación cuando el cliente reintenta.
   contact:
     name: Grupo SGIRI — Aplicaciones Distribuidas (ISR-701)
     email: amendozab5@uteq.edu.ec
@@ -35,6 +37,10 @@ servers:
     description: Entorno de producción (referencial para el contrato)
   - url: https://sandbox.sgiri.ec
     description: Entorno de integración y pruebas
+
+externalDocs:
+  description: Diagramas C4, requisitos y avances del PFC SGIRI
+  url: https://github.com/Amendozab5/sgiri-distribuido
 
 tags:
   - name: Incidencias
@@ -229,7 +235,13 @@ paths:
         Registra el ticket con los datos mínimos del cliente y devuelve el número de
         ticket generado. La prioridad define el SLA: `CRITICA` 2 h, `ALTA` 4 h,
         `MEDIA` 8 h y `BAJA` 24 h. La incidencia nace en estado `ABIERTA` y sin técnico.
+
+        La solicitud es idempotente: si el cliente reintenta con la misma
+        `Idempotency-Key` (por ejemplo, porque perdió la conexión), se devuelve `200` con
+        la incidencia ya creada y no se genera un ticket duplicado.
       operationId: registrarIncidencia
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         description: Datos mínimos del cliente y clasificación de la falla.
@@ -267,6 +279,36 @@ paths:
               examples:
                 incidenciaCreada:
                   summary: Ticket recién registrado en estado ABIERTA
+                  value:
+                    id: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+                    numeroTicket: INC-2026-000451
+                    estado: ABIERTA
+                    prioridad: ALTA
+                    categoria: FIBRA
+                    descripcion: Sin servicio de internet desde las 08:15; el router no sincroniza.
+                    canal: WHATSAPP
+                    sector: Quevedo centro
+                    cliente:
+                      cedula: '1312456789'
+                      nombre: María Fernanda Loor Cedeño
+                      email: maria.loor@correo.ec
+                      telefono: '0991234567'
+                    sla:
+                      horas: 4
+                      fechaLimite: '2026-12-04T19:15:42-05:00'
+                      estado: EN_PLAZO
+                    fechaCreacion: '2026-12-04T15:15:42-05:00'
+        '200':
+          description: |
+            Reintento idempotente: la `Idempotency-Key` ya estaba registrada y se
+            devuelve la incidencia creada, sin generar un ticket nuevo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+              examples:
+                incidenciaExistente:
+                  summary: Misma clave, mismo ticket
                   value:
                     id: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
                     numeroTicket: INC-2026-000451
@@ -538,9 +580,13 @@ paths:
         asignación no se completa y se devuelve `503` con un mensaje de dominio, nunca
         un `500` con la traza. Una incidencia `CERRADA` no admite asignación ni
         reasignación (RF-09).
+
+        La solicitud es idempotente: con la misma `Idempotency-Key` se devuelve `200`
+        con la asignación ya registrada, sin crear una segunda.
       operationId: asignarIncidencia
       parameters:
         - $ref: '#/components/parameters/IncidenciaId'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         description: Técnico elegido y motivo de la asignación.
@@ -570,6 +616,29 @@ paths:
               examples:
                 asignacionCreada:
                   summary: Asignación con el técnico y la zona
+                  value:
+                    id: 9c8b7a6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d
+                    incidenciaId: 2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+                    tecnico:
+                      id: 5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f
+                      nombre: Marta Solis
+                      zona: Buena Fe
+                      especialidad: REDES
+                    fechaAsignacion: '2026-12-04T16:18:20-05:00'
+                    asignadoPor: 'Agente de mesa de ayuda: Andrea Salazar'
+                    motivo: Cliente en la zona de Buena Fe; técnico con menor carga.
+                    estadoIncidencia: ASIGNADA
+        '200':
+          description: |
+            Reintento idempotente: la `Idempotency-Key` ya estaba registrada y se
+            devuelve la asignación creada, sin duplicarla.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asignacion'
+              examples:
+                asignacionExistente:
+                  summary: Misma clave, misma asignación
                   value:
                     id: 9c8b7a6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d
                     incidenciaId: 2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
@@ -707,6 +776,17 @@ components:
         type: string
         format: uuid
         example: 6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Clave única que identifica el intento. Si el cliente reintenta con la misma
+        clave, la API devuelve `200` con el recurso ya creado y no duplica el registro.
+      schema:
+        type: string
+        format: uuid
+        example: 9b2f4c1e-6a7d-4e3f-8b21-5c0d9e8f7a61
 
   responses:
     NoAutenticado:
