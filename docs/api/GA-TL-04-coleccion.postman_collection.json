@@ -101,6 +101,46 @@
             }
           ],
           "body": "{\n  \"datos\": [\n    {\n      \"id\": \"6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b\",\n      \"numeroTicket\": \"INC-2026-000451\",\n      \"estado\": \"ASIGNADA\",\n      \"prioridad\": \"ALTA\",\n      \"categoria\": \"FIBRA\",\n      \"descripcion\": \"Sin servicio de internet desde las 08:15; el router no sincroniza.\",\n      \"canal\": \"WHATSAPP\",\n      \"sector\": \"Quevedo centro\",\n      \"cliente\": {\n        \"cedula\": \"1312456789\",\n        \"nombre\": \"María Fernanda Loor Cedeño\",\n        \"email\": \"maria.loor@correo.ec\",\n        \"telefono\": \"0991234567\"\n      },\n      \"tecnicoAsignado\": {\n        \"id\": \"3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d\",\n        \"nombre\": \"Luis Vera\",\n        \"zona\": \"Quevedo centro\",\n        \"especialidad\": \"FIBRA\"\n      },\n      \"sla\": {\n        \"horas\": 4,\n        \"fechaLimite\": \"2026-12-04T19:15:42-05:00\",\n        \"estado\": \"EN_PLAZO\"\n      },\n      \"fechaCreacion\": \"2026-12-04T15:15:42-05:00\",\n      \"fechaActualizacion\": \"2026-12-04T15:22:10-05:00\"\n    },\n    {\n      \"id\": \"8b2c3d4e-5f60-4a71-9b2c-3d4e5f6a7b8c\",\n      \"numeroTicket\": \"INC-2026-000452\",\n      \"estado\": \"EN_PROCESO\",\n      \"prioridad\": \"MEDIA\",\n      \"categoria\": \"INTERNET\",\n      \"descripcion\": \"Corte intermitente en el nodo 3; afecta a tres clientes del sector.\",\n      \"canal\": \"TELEFONO\",\n      \"sector\": \"Buena Fe\",\n      \"cliente\": {\n        \"cedula\": \"1712345678\",\n        \"nombre\": \"Carlos Andrés Mendoza Vera\",\n        \"email\": \"carlos.mendoza@correo.ec\",\n        \"telefono\": \"0987654321\"\n      },\n      \"tecnicoAsignado\": {\n        \"id\": \"5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f\",\n        \"nombre\": \"Marta Solis\",\n        \"zona\": \"Buena Fe\",\n        \"especialidad\": \"REDES\"\n      },\n      \"sla\": {\n        \"horas\": 8,\n        \"fechaLimite\": \"2026-12-04T20:40:00-05:00\",\n        \"estado\": \"EN_PLAZO\"\n      },\n      \"fechaCreacion\": \"2026-12-04T12:40:00-05:00\",\n      \"fechaActualizacion\": \"2026-12-04T13:05:18-05:00\"\n    }\n  ],\n  \"paginacion\": {\n    \"pagina\": 1,\n    \"tamano\": 20,\n    \"total\": 37,\n    \"totalPaginas\": 2\n  }\n}"
+        },
+        {
+          "name": "400 · paginaInvalida",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/incidencias?pagina=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Devuelve una página de incidencias. El agente de mesa de ayuda ve todas las de su nodo; el técnico, solo las que tiene asignadas. Con `orden=SLA_ASC` y `tecnicoId` se obtiene la cola de trabajo ordenada por vencimiento del SLA (RF-04); con `numeroTicket` se resuelve la consulta pública del cliente (RF-07)."
+          },
+          "status": "400 Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"codigo\": \"SOLICITUD_INVALIDA\",\n  \"mensaje\": \"Los parámetros de paginación no son válidos.\",\n  \"detalles\": [\n    {\n      \"campo\": \"pagina\",\n      \"mensaje\": \"Debe ser un entero mayor o igual a 1.\"\n    }\n  ],\n  \"trazaId\": \"4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c\",\n  \"timestamp\": \"2026-12-04T16:20:04-05:00\"\n}"
         }
       ]
     },
@@ -250,6 +290,57 @@
             }
           ],
           "body": "{\n  \"id\": \"6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b\",\n  \"numeroTicket\": \"INC-2026-000451\",\n  \"estado\": \"ABIERTA\",\n  \"prioridad\": \"ALTA\",\n  \"categoria\": \"FIBRA\",\n  \"descripcion\": \"Sin servicio de internet desde las 08:15; el router no sincroniza.\",\n  \"canal\": \"WHATSAPP\",\n  \"sector\": \"Quevedo centro\",\n  \"cliente\": {\n    \"cedula\": \"1312456789\",\n    \"nombre\": \"María Fernanda Loor Cedeño\",\n    \"email\": \"maria.loor@correo.ec\",\n    \"telefono\": \"0991234567\"\n  },\n  \"sla\": {\n    \"horas\": 4,\n    \"fechaLimite\": \"2026-12-04T19:15:42-05:00\",\n    \"estado\": \"EN_PLAZO\"\n  },\n  \"fechaCreacion\": \"2026-12-04T15:15:42-05:00\"\n}"
+        },
+        {
+          "name": "400 · descripcionCorta",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "9b2f4c1e-6a7d-4e3f-8b21-5c0d9e8f7a61"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/incidencias",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente\": {\n    \"cedula\": \"1312456789\",\n    \"nombre\": \"María Fernanda Loor Cedeño\",\n    \"email\": \"maria.loor@correo.ec\",\n    \"telefono\": \"0991234567\"\n  },\n  \"categoria\": \"FIBRA\",\n  \"prioridad\": \"ALTA\",\n  \"descripcion\": \"Sin servicio de internet desde las 08:15; el router no sincroniza.\",\n  \"canal\": \"WHATSAPP\",\n  \"sector\": \"Quevedo centro\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Registra el ticket con los datos mínimos del cliente y devuelve el número de ticket generado. La prioridad define el SLA: `CRITICA` 2 h, `ALTA` 4 h, `MEDIA` 8 h y `BAJA` 24 h. La incidencia nace en estado `ABIERTA` y sin técnico. La solicitud es idempotente: si el cliente reintenta con la misma `Idempotency-Key` (por ejemplo, porque perdió la conexión), se devuelve `200` con la incidencia ya creada y no se genera un ticket duplicado."
+          },
+          "status": "400 Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"codigo\": \"SOLICITUD_INVALIDA\",\n  \"mensaje\": \"La descripción de la incidencia no es válida.\",\n  \"detalles\": [\n    {\n      \"campo\": \"descripcion\",\n      \"mensaje\": \"Debe tener entre 10 y 500 caracteres.\"\n    }\n  ],\n  \"trazaId\": \"4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c\",\n  \"timestamp\": \"2026-12-04T16:21:07-05:00\"\n}"
         }
       ]
     },
@@ -326,6 +417,48 @@
             }
           ],
           "body": "{\n  \"id\": \"6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b\",\n  \"numeroTicket\": \"INC-2026-000451\",\n  \"estado\": \"ASIGNADA\",\n  \"prioridad\": \"ALTA\",\n  \"categoria\": \"FIBRA\",\n  \"descripcion\": \"Sin servicio de internet desde las 08:15; el router no sincroniza.\",\n  \"canal\": \"WHATSAPP\",\n  \"sector\": \"Quevedo centro\",\n  \"cliente\": {\n    \"cedula\": \"1312456789\",\n    \"nombre\": \"María Fernanda Loor Cedeño\",\n    \"email\": \"maria.loor@correo.ec\",\n    \"telefono\": \"0991234567\"\n  },\n  \"tecnicoAsignado\": {\n    \"id\": \"3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d\",\n    \"nombre\": \"Luis Vera\",\n    \"zona\": \"Quevedo centro\",\n    \"especialidad\": \"FIBRA\"\n  },\n  \"sla\": {\n    \"horas\": 4,\n    \"fechaLimite\": \"2026-12-04T19:15:42-05:00\",\n    \"estado\": \"EN_PLAZO\"\n  },\n  \"fechaCreacion\": \"2026-12-04T15:15:42-05:00\",\n  \"fechaActualizacion\": \"2026-12-04T15:22:10-05:00\"\n}"
+        },
+        {
+          "name": "404 · incidenciaInexistente",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/incidencias/:incidenciaId",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidencias",
+                ":incidenciaId"
+              ],
+              "variable": [
+                {
+                  "key": "incidenciaId",
+                  "value": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                  "description": "Identificador único (UUID) de la incidencia."
+                }
+              ]
+            },
+            "description": "Devuelve el estado actual del ticket, el SLA y el técnico asignado. Es la consulta que usa el cliente con el identificador de la incidencia y la que usa el técnico para ver su caso antes de salir a campo."
+          },
+          "status": "404 Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"codigo\": \"NO_ENCONTRADO\",\n  \"mensaje\": \"No existe la incidencia solicitada.\",\n  \"detalles\": [\n    {\n      \"campo\": \"incidenciaId\",\n      \"mensaje\": \"No se encontró la incidencia 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.\"\n    }\n  ],\n  \"trazaId\": \"4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c\",\n  \"timestamp\": \"2026-12-04T16:22:55-05:00\"\n}"
         }
       ]
     },
@@ -428,6 +561,61 @@
             }
           ],
           "body": "{\n  \"id\": \"6f1a2b3c-4d5e-4f60-8a9b-1c2d3e4f5a6b\",\n  \"numeroTicket\": \"INC-2026-000451\",\n  \"estado\": \"EN_PROCESO\",\n  \"prioridad\": \"ALTA\",\n  \"categoria\": \"FIBRA\",\n  \"descripcion\": \"Sin servicio de internet desde las 08:15; el router no sincroniza.\",\n  \"canal\": \"WHATSAPP\",\n  \"sector\": \"Quevedo centro\",\n  \"cliente\": {\n    \"cedula\": \"1312456789\",\n    \"nombre\": \"María Fernanda Loor Cedeño\",\n    \"email\": \"maria.loor@correo.ec\",\n    \"telefono\": \"0991234567\"\n  },\n  \"tecnicoAsignado\": {\n    \"id\": \"3b7c1d90-2e4f-4a51-9c8d-7e6f5a4b3c2d\",\n    \"nombre\": \"Luis Vera\",\n    \"zona\": \"Quevedo centro\",\n    \"especialidad\": \"FIBRA\"\n  },\n  \"sla\": {\n    \"horas\": 4,\n    \"fechaLimite\": \"2026-12-04T19:15:42-05:00\",\n    \"estado\": \"EN_PLAZO\"\n  },\n  \"fechaCreacion\": \"2026-12-04T15:15:42-05:00\",\n  \"fechaActualizacion\": \"2026-12-04T16:05:33-05:00\"\n}"
+        },
+        {
+          "name": "409 · transicionInvalida",
+          "originalRequest": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/incidencias/:incidenciaId",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidencias",
+                ":incidenciaId"
+              ],
+              "variable": [
+                {
+                  "key": "incidenciaId",
+                  "value": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                  "description": "Identificador único (UUID) de la incidencia."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"EN_PROCESO\",\n  \"nota\": \"Técnico en sitio; se revisa el splitter del nodo 3.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Cambia el estado del ticket respetando la máquina de estados: `ABIERTA` → `ASIGNADA` → `EN_PROCESO` → `RESUELTA` → `CERRADA`. Una transición no permitida responde `409` y no modifica el estado (RF-11). Al pasar a `RESUELTA` se detiene el conteo del SLA (RF-05)."
+          },
+          "status": "409 Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"codigo\": \"CONFLICTO_ESTADO\",\n  \"mensaje\": \"La transición de estado no está permitida.\",\n  \"detalles\": [\n    {\n      \"campo\": \"estado\",\n      \"mensaje\": \"Una incidencia ABIERTA no puede pasar a CERRADA; debe pasar por ASIGNADA y RESUELTA.\"\n    }\n  ],\n  \"trazaId\": \"4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c\",\n  \"timestamp\": \"2026-12-04T16:23:44-05:00\"\n}"
         }
       ]
     },
@@ -604,6 +792,66 @@
             }
           ],
           "body": "{\n  \"id\": \"9c8b7a6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d\",\n  \"incidenciaId\": \"2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f\",\n  \"tecnico\": {\n    \"id\": \"5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f\",\n    \"nombre\": \"Marta Solis\",\n    \"zona\": \"Buena Fe\",\n    \"especialidad\": \"REDES\"\n  },\n  \"fechaAsignacion\": \"2026-12-04T16:18:20-05:00\",\n  \"asignadoPor\": \"Agente de mesa de ayuda: Andrea Salazar\",\n  \"motivo\": \"Cliente en la zona de Buena Fe; técnico con menor carga.\",\n  \"estadoIncidencia\": \"ASIGNADA\"\n}"
+        },
+        {
+          "name": "503 · dependenciaCaida",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "9b2f4c1e-6a7d-4e3f-8b21-5c0d9e8f7a61"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/incidencias/:incidenciaId/asignaciones",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidencias",
+                ":incidenciaId",
+                "asignaciones"
+              ],
+              "variable": [
+                {
+                  "key": "incidenciaId",
+                  "value": "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+                  "description": "Identificador único (UUID) de la incidencia."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tecnicoId\": \"5d9e8f70-1a2b-4c3d-8e4f-9a0b1c2d3e4f\",\n  \"motivo\": \"Cliente en la zona de Buena Fe; técnico con menor carga.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Asigna el ticket a un técnico disponible y lo deja en estado `ASIGNADA`. Consulta la disponibilidad en `SVC-TEC`; si ese servicio no responde, la asignación no se completa y se devuelve `503` con un mensaje de dominio, nunca un `500` con la traza. Una incidencia `CERRADA` no admite asignación ni reasignación (RF-09). La solicitud es idempotente: con la misma `Idempotency-Key` se devuelve `200` con la asignación ya registrada, sin crear una segunda."
+          },
+          "status": "503 Service Unavailable",
+          "code": 503,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"codigo\": \"DEPENDENCIA_NO_DISPONIBLE\",\n  \"mensaje\": \"El servicio de técnicos no está disponible; la asignación no se completó.\",\n  \"detalles\": [\n    {\n      \"campo\": \"tecnicoId\",\n      \"mensaje\": \"Reintente en unos segundos; la incidencia conserva su estado anterior.\"\n    }\n  ],\n  \"trazaId\": \"4f8a2c1d-9e3b-4a6f-b7d2-1c5e8f9a0b3c\",\n  \"timestamp\": \"2026-12-04T16:25:02-05:00\"\n}"
         }
       ]
     }
